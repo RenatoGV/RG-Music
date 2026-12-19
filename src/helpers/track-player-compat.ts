@@ -1,4 +1,3 @@
-import { ArtistArtwork } from './../components/artist/ArtistArtwork';
 import { useEffect, useMemo } from 'react'
 import TrackPlayerV5, {
   Event as V5Event,
@@ -9,6 +8,7 @@ import TrackPlayerV5, {
   useProgress as useProgressV5,
   type MediaItem,
 } from '@rntp/player'
+import { saveData } from './storage'
 
 export type Track = {
   title: string
@@ -31,6 +31,8 @@ export enum Event {
   PlaybackError = 'playback-error',
   PlaybackState = 'playback-state',
   PlaybackActiveTrackChanged = 'playback-active-track-changed',
+  PlaybackProgress = 'playback-progress',
+  QueueChanged = 'queue-changed'
 }
 
 export enum RepeatMode {
@@ -115,6 +117,16 @@ const addEventListener = (event: Event, listener: LegacyListener) => {
     })
   }
 
+  if (event === Event.PlaybackProgress) {
+    return TrackPlayerV5.addEventListener(V5Event.PlaybackProgressUpdated, ({ position}) => {
+      listener({ position })
+    })
+  }
+
+  if (event === Event.QueueChanged) {
+    return TrackPlayerV5.addEventListener(V5Event.QueueChanged, () => listener({}))
+  }
+
   return TrackPlayerV5.addEventListener(V5Event.PlaybackError, listener as any)
 }
 
@@ -123,6 +135,7 @@ const TrackPlayer = {
     cache: options?.maxCacheSize ? { maxSizeBytes: options.maxCacheSize * 1024 * 1024 } : undefined,
     contentType: options?.contentType,
     audioMixing: options?.audioMixing,
+    progressSync: { intervalSeconds: 5 }
   }),
   updateOptions: (options: { capabilities?: Capability[] }) => TrackPlayerV5.setCommands({
     capabilities: (options.capabilities ?? []).map((capability) => {
@@ -155,7 +168,14 @@ const TrackPlayer = {
   add: (track: Track | Track[]) => Array.isArray(track)
     ? TrackPlayerV5.addMediaItems(track.map(toMediaItem))
     : TrackPlayerV5.addMediaItem(toMediaItem(track)),
-  setQueue: (tracks: Track[], startIndex = 0) => TrackPlayerV5.setMediaItems(tracks.map(toMediaItem), startIndex),
+  setQueue: (tracks: Track[], startIndex = 0) => {
+    saveData('playback_queue', {
+      queueUrls: tracks.map((track) => track.url),
+      currentTrackIndex: startIndex,
+    })
+    saveData('playback_position', 0)
+    return TrackPlayerV5.setMediaItems(tracks.map(toMediaItem), startIndex)
+  },
   setShuffleEnabled: TrackPlayerV5.setShuffleEnabled,
   move: TrackPlayerV5.moveMediaItem,
   skip: TrackPlayerV5.skipToIndex,
