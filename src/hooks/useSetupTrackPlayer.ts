@@ -4,9 +4,7 @@ import TrackPlayer, { Capability, RepeatMode } from "@/helpers/track-player-comp
 
 const setupPlayer = () => {
 	TrackPlayer.setupPlayer({
-		maxCacheSize: 1024 * 10,
 		contentType: 'music',
-		// On Android, let alarms play alongside music without relying on audio focus returning.
 		audioMixing: Platform.OS === 'android' ? 'mix' : 'exclusive'
 	})
 

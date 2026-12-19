@@ -7,9 +7,10 @@ interface UseLyricsParams {
    track?: string
    artist?: string
    lyricId?: string
+   duration?: number
 }
 
-export function useLyrics({ trackUrl, track, artist, lyricId }: Readonly<UseLyricsParams>) {
+export function useLyrics({ trackUrl, track, artist, lyricId, duration }: Readonly<UseLyricsParams>) {
    const [lyrics, setLyrics] = useState<LyricsData | null>(null)
    const [loading, setLoading] = useState(true)
    const [error, setError] = useState<string | null>(null)
@@ -26,7 +27,7 @@ export function useLyrics({ trackUrl, track, artist, lyricId }: Readonly<UseLyri
 
       const fetchLyrics = async () => {
          try {
-            const data = await lyricsService.getLyrics({ trackUrl, track, artist, lyricId, signal: controller.signal})
+            const data = await lyricsService.getLyrics({ trackUrl, track, artist, lyricId, duration, signal: controller.signal})
 
             if (controller.signal.aborted) return
 
@@ -52,7 +53,7 @@ export function useLyrics({ trackUrl, track, artist, lyricId }: Readonly<UseLyri
       void fetchLyrics()
 
       return () => controller.abort()
-   }, [trackUrl, track, artist, lyricId, retryKey])
+   }, [trackUrl, track, artist, lyricId, duration, retryKey])
 
    const retry = () => setRetryKey((value) => value + 1)
 

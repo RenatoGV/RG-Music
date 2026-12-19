@@ -3,6 +3,7 @@ import { loadData, removeData, saveData } from "@/helpers/storage"
 import { isAxiosError } from "axios"
 
 const LRCLIB_API = 'https://lrclib.net/api/get'
+const LRCLIB_SEARCH_API = 'https://lrclib.net/api/search'
 
 export type LyricsData = {
    plainLyrics: string | null
@@ -14,6 +15,7 @@ type GetLyricsParams = {
    track: string
    artist?: string
    lyricId?: string
+   duration?: number
    signal?: AbortSignal
 }
 
@@ -25,6 +27,12 @@ type CachedLyrics = {
 type SearchVariant = {
    artist: string
    track: string
+}
+
+type LrclibResult = {
+   duration?: number | null
+   plainLyrics?: string | null
+   syncedLyrics?: string | null
 }
 
 class LyricsService {
@@ -66,7 +74,7 @@ class LyricsService {
       return `lyrics:v2:${trackUrl}`
    }
 
-   async fetchFromLrclib({ track, artist, lyricId, signal }: GetLyricsParams): Promise<LyricsData | null> {
+   async fetchFromLrclib({ track, artist, lyricId, duration, signal }: GetLyricsParams): Promise<LyricsData | null> {
       const axiosClient = createLyricsAxiosInstance()
 
       if (lyricId) {
@@ -82,14 +90,42 @@ class LyricsService {
       for(const variant of this.getVariants(track, artist)) {
          const artistName = encodeURIComponent(variant.artist)
          const trackName = encodeURIComponent(variant.track)
+
+         if (typeof duration === 'number' && duration > 0) {
+            const closest = await this.searchClosestByDuration(axiosClient, variant, duration, signal)
+            if (closest) return closest
+         }
+
          const url = `${LRCLIB_API}?artist_name=${artistName}&track_name=${trackName}`
-
          const lyrics = await this.fetchLyrics(axiosClient, url, signal)
-
          if(lyrics) return lyrics
       }
 
       return null
+   }
+
+   private async searchClosestByDuration(client: ReturnType<typeof createLyricsAxiosInstance>, variant: SearchVariant, duration: number, signal?: AbortSignal): Promise<LyricsData | null> {
+      const params = new URLSearchParams({ track_name: variant.track })
+      if (variant.artist && variant.artist !== 'Desconocido') params.set('artist_name', variant.artist)
+
+      const { data } = await client.get<LrclibResult[] | unknown>(`${LRCLIB_SEARCH_API}?${params}`, { signal })
+      if (!Array.isArray(data)) return null
+
+      const best = (data as LrclibResult[])
+         .filter((item) => item.plainLyrics || item.syncedLyrics)
+         .map((item) => ({
+            item,
+            diff: typeof item.duration === 'number' ? Math.abs(item.duration - duration) : Number.POSITIVE_INFINITY,
+         }))
+         // menor diferencia primero; a igualdad, la que tenga letra sincronizada
+         .sort((a, b) => a.diff - b.diff || Number(!!b.item.syncedLyrics) - Number(!!a.item.syncedLyrics))[0]
+
+      if (!best) return null
+
+      return {
+         plainLyrics: best.item.plainLyrics ?? null,
+         syncedLyrics: best.item.syncedLyrics ?? null,
+      }
    }
 
    private async fetchLyrics(client: ReturnType<typeof createLyricsAxiosInstance>, url: string, signal?: AbortSignal): Promise<LyricsData | null> {

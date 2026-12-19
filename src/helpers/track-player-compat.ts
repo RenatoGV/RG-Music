@@ -1,3 +1,4 @@
+import { ArtistArtwork } from './../components/artist/ArtistArtwork';
 import { useEffect, useMemo } from 'react'
 import TrackPlayerV5, {
   Event as V5Event,
@@ -49,15 +50,25 @@ export enum RatingType {
   Heart = 'heart',
 }
 
-const toMediaItem = (track: Track): MediaItem => ({
-  mediaId: track.url,
-  url: track.url,
-  title: track.title,
-  artist: track.artist,
-  artworkUrl: track.artwork,
-  duration: typeof track.duration === 'number' ? track.duration : undefined,
-  extras: { rating: track.rating, lyric_id: track.lyric_id },
-})
+const artworkByUrl = new Map<string, string>()
+
+const safeNotificationArtwork = (artwork?: string) => {
+  if (!artwork || artwork.length > 2048) return undefined
+  return /^(https?|file|content):\/\//i.test(artwork) ? artwork : undefined
+}
+
+const toMediaItem = (track: Track): MediaItem => {
+  if (track.artwork) artworkByUrl.set(track.url, track.artwork)
+  return {
+    mediaId: track.url,
+    url: track.url,
+    title: track.title,
+    artist: track.artist,
+    artworkUrl: safeNotificationArtwork(track.artwork),
+    duration: typeof track.duration === 'number' ? track.duration : undefined,
+    extras: { rating: track.rating, lyric_id: track.lyric_id }
+  }
+}
 
 const fromMediaItem = (item: MediaItem | null | undefined): Track | undefined => {
   if (!item) return undefined
@@ -77,7 +88,7 @@ const fromMediaItem = (item: MediaItem | null | undefined): Track | undefined =>
     title: item.title ?? '',
     url,
     artist: item.artist,
-    artwork,
+    artwork: artworkByUrl.get(url) ?? artwork,
     duration: typeof item.duration === 'number' ? item.duration : undefined,
     rating: typeof extras.rating === 'number' ? extras.rating : undefined,
     lyric_id: typeof extras.lyric_id === 'string' ? extras.lyric_id : undefined,
