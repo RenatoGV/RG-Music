@@ -1,3 +1,4 @@
+import { loadData, saveData } from './../helpers/storage';
 import { create } from "zustand"
 
 type QueueStore = {
@@ -11,9 +12,12 @@ type QueueStore = {
 
 export const useQueueStore = create<QueueStore>()((set) => ({
     activeQueueId: null,
-    setActiveQueueId: (id) => set({activeQueueId: id}),
-    shuffleEnabled: false,
-    setShuffleEnabled: (enabled) => set({ shuffleEnabled: enabled }),
+    setActiveQueueId: (id) => set({ activeQueueId: id }),
+    shuffleEnabled: loadData<boolean>('shuffle_enabled') === true,
+    setShuffleEnabled: (enabled) => {
+        saveData('shuffle_enabled', enabled)
+        set({ shuffleEnabled: enabled })
+    },
     shuffleOriginalQueue: null,
     setShuffleOriginalQueue: (trackUrls) => set({ shuffleOriginalQueue: trackUrls })
 }))

@@ -8,6 +8,7 @@ import TrackPlayerV5, {
   useProgress as useProgressV5,
   type MediaItem,
 } from '@rntp/player'
+import { saveData } from './storage'
 
 export type Track = {
   title: string
@@ -30,6 +31,8 @@ export enum Event {
   PlaybackError = 'playback-error',
   PlaybackState = 'playback-state',
   PlaybackActiveTrackChanged = 'playback-active-track-changed',
+  PlaybackProgress = 'playback-progress',
+  QueueChanged = 'queue-changed'
 }
 
 export enum RepeatMode {
@@ -49,15 +52,25 @@ export enum RatingType {
   Heart = 'heart',
 }
 
-const toMediaItem = (track: Track): MediaItem => ({
-  mediaId: track.url,
-  url: track.url,
-  title: track.title,
-  artist: track.artist,
-  artworkUrl: track.artwork,
-  duration: typeof track.duration === 'number' ? track.duration : undefined,
-  extras: { rating: track.rating, lyric_id: track.lyric_id },
-})
+const artworkByUrl = new Map<string, string>()
+
+const safeNotificationArtwork = (artwork?: string) => {
+  if (!artwork || artwork.length > 2048) return undefined
+  return /^(https?|file|content):\/\//i.test(artwork) ? artwork : undefined
+}
+
+const toMediaItem = (track: Track): MediaItem => {
+  if (track.artwork) artworkByUrl.set(track.url, track.artwork)
+  return {
+    mediaId: track.url,
+    url: track.url,
+    title: track.title,
+    artist: track.artist,
+    artworkUrl: safeNotificationArtwork(track.artwork),
+    duration: typeof track.duration === 'number' ? track.duration : undefined,
+    extras: { rating: track.rating, lyric_id: track.lyric_id }
+  }
+}
 
 const fromMediaItem = (item: MediaItem | null | undefined): Track | undefined => {
   if (!item) return undefined
@@ -77,7 +90,7 @@ const fromMediaItem = (item: MediaItem | null | undefined): Track | undefined =>
     title: item.title ?? '',
     url,
     artist: item.artist,
-    artwork,
+    artwork: artworkByUrl.get(url) ?? artwork,
     duration: typeof item.duration === 'number' ? item.duration : undefined,
     rating: typeof extras.rating === 'number' ? extras.rating : undefined,
     lyric_id: typeof extras.lyric_id === 'string' ? extras.lyric_id : undefined,
@@ -104,6 +117,16 @@ const addEventListener = (event: Event, listener: LegacyListener) => {
     })
   }
 
+  if (event === Event.PlaybackProgress) {
+    return TrackPlayerV5.addEventListener(V5Event.PlaybackProgressUpdated, ({ position}) => {
+      listener({ position })
+    })
+  }
+
+  if (event === Event.QueueChanged) {
+    return TrackPlayerV5.addEventListener(V5Event.QueueChanged, () => listener({}))
+  }
+
   return TrackPlayerV5.addEventListener(V5Event.PlaybackError, listener as any)
 }
 
@@ -112,6 +135,7 @@ const TrackPlayer = {
     cache: options?.maxCacheSize ? { maxSizeBytes: options.maxCacheSize * 1024 * 1024 } : undefined,
     contentType: options?.contentType,
     audioMixing: options?.audioMixing,
+    progressSync: { intervalSeconds: 5 }
   }),
   updateOptions: (options: { capabilities?: Capability[] }) => TrackPlayerV5.setCommands({
     capabilities: (options.capabilities ?? []).map((capability) => {
@@ -144,7 +168,14 @@ const TrackPlayer = {
   add: (track: Track | Track[]) => Array.isArray(track)
     ? TrackPlayerV5.addMediaItems(track.map(toMediaItem))
     : TrackPlayerV5.addMediaItem(toMediaItem(track)),
-  setQueue: (tracks: Track[], startIndex = 0) => TrackPlayerV5.setMediaItems(tracks.map(toMediaItem), startIndex),
+  setQueue: (tracks: Track[], startIndex = 0) => {
+    saveData('playback_queue', {
+      queueUrls: tracks.map((track) => track.url),
+      currentTrackIndex: startIndex,
+    })
+    saveData('playback_position', 0)
+    return TrackPlayerV5.setMediaItems(tracks.map(toMediaItem), startIndex)
+  },
   setShuffleEnabled: TrackPlayerV5.setShuffleEnabled,
   move: TrackPlayerV5.moveMediaItem,
   skip: TrackPlayerV5.skipToIndex,

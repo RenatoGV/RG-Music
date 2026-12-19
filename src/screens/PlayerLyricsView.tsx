@@ -13,6 +13,7 @@ const PlayerLyricsView = ({ track }: Readonly<PlayerLyricsViewProps>) => (
          artist={track.artist}
          track={track.title}
          lyricId={track.lyric_id}
+         duration={track.duration ?? undefined}
       />
    </View>
 )

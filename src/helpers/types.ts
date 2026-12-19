@@ -15,6 +15,7 @@ export type Artist = {
 }
 
 export type StoredPlayback = {
-    queue: Track[]
+    queue: Track[] // formato antiguo de guardado
+    queueUrls?: string[]
     currentTrackIndex: number
 }

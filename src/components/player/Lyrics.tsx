@@ -12,12 +12,13 @@ type Props = {
   artist: string | undefined
   track: string | undefined
   lyricId: string | undefined
+  duration?: number
 }
 
-export const Lyrics = ({trackUrl, track, artist, lyricId} : Props) => {
+export const Lyrics = ({trackUrl, track, artist, lyricId, duration} : Props) => {
   const prefersSyncedLyrics = useLyricStore((state) => state.syncedLyrics)
 
-  const { lyrics, loading, error, retry } = useLyrics({ trackUrl, track, artist, lyricId })
+  const { lyrics, loading, error, retry } = useLyrics({ trackUrl, track, artist, lyricId, duration })
 
   if (!track) return null
 

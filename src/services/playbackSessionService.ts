@@ -1,6 +1,6 @@
 import { loadData } from "@/helpers/storage"
 import TrackPlayer from "@/helpers/track-player-compat"
-import { StoredPlayback } from "@/helpers/types"
+import { StoredPlayback, Track } from "@/helpers/types"
 
 async function waitForActiveTrack(expectedIndex: number, expectedUrl: string) {
    const deadline = Date.now() + 2000
@@ -19,6 +19,17 @@ async function waitForActiveTrack(expectedIndex: number, expectedUrl: string) {
    return false
 }
 
+const resolveQueue = (playback: StoredPlayback): Track[] => {
+   if (playback.queueUrls?.length) {
+      const library = new Map((loadData<Track[]>('tracks') ?? []).map((track) => [track.url, track]))
+      return playback.queueUrls
+         .map((url) => library.get(url))
+         .filter((track): track is Track => Boolean(track))
+   }
+
+   return playback.queue ?? []
+}
+
 export async function restorePlaybackSession() {
    const storedQueue = loadData<StoredPlayback | string>('playback_queue')
    const storedPosition = loadData<number>('playback_position')
@@ -29,21 +40,22 @@ export async function restorePlaybackSession() {
       ? (JSON.parse(storedQueue)) as StoredPlayback
       : storedQueue
 
-   if (!playback.queue?.length) return
+   const savedIndex = typeof playback.currentTrackIndex === 'number' ? playback.currentTrackIndex : 0
+   const savedUrl = playback.queueUrls?.[savedIndex] ?? playback.queue?.[savedIndex]?.url
 
-   const index = typeof playback.currentTrackIndex === 'number'
-      ? playback.currentTrackIndex
-      : 0
+   const queue = resolveQueue(playback)
+   if (queue.length === 0) return
 
-   const safeIndex = index >= 0 && index < playback.queue.length ? index : 0
+   // La canción actual puede haberse eliminado: se busca por URL, no por índice
+   const foundIndex = savedUrl ? queue.findIndex((track) => track.url === savedUrl) : -1
+   const safeIndex = Math.max(foundIndex, 0)
 
    TrackPlayer.reset()
-   TrackPlayer.add(playback.queue)
+   TrackPlayer.add(queue)
    TrackPlayer.skip(safeIndex)
 
-   if (typeof storedPosition === 'number' && storedPosition > 0) {
-      const expectedTrack = playback.queue[safeIndex]
-      const trackIsActive = await waitForActiveTrack(safeIndex, expectedTrack.url)
+   if (foundIndex >= 0 && typeof storedPosition === 'number' && storedPosition > 0) {
+      const trackIsActive = await waitForActiveTrack(safeIndex, queue[safeIndex].url)
 
       if (!trackIsActive) {
          console.warn('No se pudo confirmar la pista antes de restaurar la posición')
