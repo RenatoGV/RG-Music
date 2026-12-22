@@ -1,7 +1,6 @@
 import { scheduleAlarmNotification } from "@/helpers/notifications"
-import { loadData, saveData } from "@/helpers/storage"
 import TrackPlayer, { Event } from "@/helpers/track-player-compat"
-import { StoredPlayback } from "@/helpers/types"
+import { persistPosition, persistPositionNow, persistQueueSoon, persistTransition } from "@/services/sessionPersistence"
 
 export const playbackService = () => {
     TrackPlayer.registerRemoteHandlers({
@@ -17,51 +16,20 @@ export const playbackService = () => {
         TrackPlayer.skipToNext()
     })
     
-    const persistSession = (savePosition = true) => {
+    TrackPlayer.addEventListener(Event.PlaybackActiveTrackChanged, (event) => {
+        if (typeof event?.index !== 'number') return
         try {
-            const queue = TrackPlayer.getQueue()
-            const index = TrackPlayer.getActiveTrackIndex()
-
-            if (queue.length === 0 || typeof index !== 'number' || index < 0) {
-                return
-            }
-
-            saveData('playback_queue', {
-                queueUrls: queue.map((track) => track.url),
-                currentTrackIndex: index,
-            })
-
-            if (savePosition) saveData('playback_position', TrackPlayer.getProgress().position)
+            persistTransition(event.index)
         } catch (error) {
-            console.warn('No se pudo guardar la sesión de reproducción', error)
+            console.error('No se pudo guardar la transición de reproducción', error)
         }
-    }
-
-    TrackPlayer.addEventListener(Event.PlaybackActiveTrackChanged, ({ track, index }) => {
-        if (track == null) return
-
-        const stored = loadData<StoredPlayback>('playback_queue')
-
-        if (stored?.queueUrls && stored.queueUrls[index] === track.url) {
-            // La cola ya está guardada: solo cambia el índice (no depende de getQueue)
-            saveData('playback_queue', { ...stored, currentTrackIndex: index })
-        } else {
-            // La cola cambió por otra vía: reconstruirla desde el reproductor
-            persistSession(false)
-        }
-
-        // Canción nueva = empieza en 0 (evita restaurar la posición de la canción anterior)
-        saveData('playback_position', 0)
     })
 
-    TrackPlayer.addEventListener(Event.PlaybackActiveTrackChanged, ({ track }) => {
-        if (track == null) return
-        persistSession(true)
-    })
+    TrackPlayer.addEventListener(Event.QueueChanged, () => persistQueueSoon())
 
-    TrackPlayer.addEventListener(Event.QueueChanged, () => persistSession(false))
+    TrackPlayer.addEventListener(Event.PlaybackProgress, ({ position, mediaId }) => persistPosition(position, mediaId))
 
-    TrackPlayer.addEventListener(Event.PlaybackProgress, ({ position }) => {
-        if (position > 0) saveData('playback_position', position)
+    TrackPlayer.addEventListener(Event.PlaybackState, ({ state }) => {
+        if (state === 'paused') persistPositionNow()
     })
 }

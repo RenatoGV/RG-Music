@@ -11,7 +11,7 @@ import { LiquidGlassSurface } from "@/components/glass/LiquidGlassSurface"
 import { MovingText } from "../other/MovingText"
 import { useRouter } from "expo-router"
 import { useQueue } from "@/store/queue"
-import { saveData } from "@/helpers/storage"
+import { clearPlaybackSession } from "@/services/sessionPersistence"
 import { useFloatingPlayerSwipe } from "@/hooks/useFloatingPlayerSwipe"
 import { fontSize } from "@/constants/tokens"
 
@@ -49,8 +49,7 @@ export const FloatingPlayer = ({ style, blurTarget }: FloatingPlayerProps) => {
         TrackPlayer.reset()
         setActiveQueueId(null)
         setCurrentTrack(undefined)
-        saveData('playback_queue', '')
-        saveData('playback_position', '')
+        clearPlaybackSession()
     }
 
     const { translateX, panHandlers } = useFloatingPlayerSwipe({ onOpen: () => router.navigate('/player'), onDismiss: handleDismiss })

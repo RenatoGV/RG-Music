@@ -118,8 +118,8 @@ const addEventListener = (event: Event, listener: LegacyListener) => {
   }
 
   if (event === Event.PlaybackProgress) {
-    return TrackPlayerV5.addEventListener(V5Event.PlaybackProgressUpdated, ({ position}) => {
-      listener({ position })
+    return TrackPlayerV5.addEventListener(V5Event.PlaybackProgressUpdated, ({ position, mediaId }) => {
+      listener({ position, mediaId })
     })
   }
 
@@ -154,7 +154,10 @@ const TrackPlayer = {
   pause: TrackPlayerV5.pause,
   skipToNext: TrackPlayerV5.skipToNext,
   skipToPrevious: TrackPlayerV5.skipToPrevious,
-  seekTo: TrackPlayerV5.seekTo,
+  seekTo: (position: number) => {
+    saveData('playback_position', position)
+    return TrackPlayerV5.seekTo(position)
+  },
   setVolume: TrackPlayerV5.setVolume,
   getVolume: TrackPlayerV5.getVolume,
   getProgress: TrackPlayerV5.getProgress,
@@ -172,6 +175,7 @@ const TrackPlayer = {
     saveData('playback_queue', {
       queueUrls: tracks.map((track) => track.url),
       currentTrackIndex: startIndex,
+      currentUrl: tracks[startIndex]?.url,
     })
     saveData('playback_position', 0)
     return TrackPlayerV5.setMediaItems(tracks.map(toMediaItem), startIndex)
