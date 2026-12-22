@@ -1,4 +1,5 @@
 import { Lyrics } from '@/components/player/Lyrics'
+import TrackPlayer from '@/helpers/track-player-compat'
 import type { Track } from '@/helpers/types'
 import { View } from 'react-native'
 
@@ -13,7 +14,7 @@ const PlayerLyricsView = ({ track }: Readonly<PlayerLyricsViewProps>) => (
          artist={track.artist}
          track={track.title}
          lyricId={track.lyric_id}
-         duration={track.duration ?? undefined}
+         duration={track.duration ?? (TrackPlayer.getProgress().duration || undefined)}
       />
    </View>
 )
