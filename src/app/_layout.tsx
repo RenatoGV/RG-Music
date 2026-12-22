@@ -15,7 +15,6 @@ import { configureNotificationChannel, requestNotificationPermission } from '@/h
 import { useLyricStore } from '@/store/lyrics';
 import { restorePlaybackSession } from '@/services/playbackSessionService';
 import { loadPersistedAppData } from '@/services/appDataService';
-import { usePersistPlaybackPosition } from '@/hooks/usePersistPlaybackPosition';
 import { Platform } from 'react-native';
 import { useRootNavigationState, useRouter } from 'expo-router';
 import { Entypo, FontAwesome, FontAwesome6, Ionicons, MaterialIcons } from '@expo/vector-icons';
@@ -23,6 +22,15 @@ import * as Font from 'expo-font';
 import FastImage from 'react-native-fast-image';
 import { getYouTubePlaylistUrl, getYouTubeVideoId, subscribeToSharedMusic } from '@/services/musicDownloadService';
 import { showToast } from '@/helpers/toast';
+import TrackPlayer from '@/helpers/track-player-compat';
+import { playbackService } from '@/constants/playbackService';
+
+// package.json entra por expo-router/entry, así que index.js no se evalúa.
+// Registrar aquí garantiza que la sesión se instala tanto en el arranque UI
+// como cuando Expo Router carga el bundle para el runtime headless.
+TrackPlayer.registerPlaybackService(() => {
+	return playbackService()
+})
 
 const CustomStack = Stack
 
@@ -33,7 +41,6 @@ const App = () => {
 	const { setTracks } = useLibraryStore()
 	const { setPlaylists } = usePlaylistStore()
 	const [appReady, setAppReady] = useState(false)
-	const [playerReady, setPlayerReady] = useState(false)
 	const [iconFontsReady, setIconFontsReady] = useState(false)
 	const [animationFinished, setAnimationFinished] = useState(false)
 	const [skipAnimation, setSkipAnimation] = useState(false)
@@ -58,11 +65,7 @@ const App = () => {
 		return () => { mounted = false }
 	}, [])
 
-	usePersistPlaybackPosition(appReady && playerReady)
-
 	const handleTrackPlayerLoaded = useCallback(async (isPlayerReady: boolean) => {
-		setPlayerReady(isPlayerReady)
-
 		try {
 			let hasActivePlayback = false
 			if (isPlayerReady) {

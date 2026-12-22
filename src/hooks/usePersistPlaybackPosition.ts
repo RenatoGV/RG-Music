@@ -1,5 +1,5 @@
-import { saveData } from "@/helpers/storage";
 import TrackPlayer, { getPlaybackState } from "@/helpers/track-player-compat";
+import { persistPosition } from "@/services/sessionPersistence";
 import { useEffect } from "react";
 
 export function usePersistPlaybackPosition(enabled: boolean) {
@@ -9,9 +9,7 @@ export function usePersistPlaybackPosition(enabled: boolean) {
       const interval = setInterval(() => {
          try {
             if (getPlaybackState().state !== 'playing') return
-
-            const position = TrackPlayer.getProgress().position
-            saveData('playback_position', position)
+            persistPosition(TrackPlayer.getProgress().position)
          } catch (error) {
             console.error('Error saving playback position', error)
          }
